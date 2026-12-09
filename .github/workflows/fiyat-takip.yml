@@ -9,8 +9,15 @@ name: Bayi Fiyat Takibi (günlük)
 # Salt-okuma. Bkz. docs/bilgi/pol-harita.md (A5 indirme akışı: ReportButton1).
 
 on:
-  # Her gün 07:15 UTC (TR 10:15) — akaryakıt zammı genelde gece yarısı geçerli olur,
-  # sabah bayi fiyatları oturmuş olur. Referans JSON da sabah güncellenir.
+  # ⭐ ASIL TETİKLEYİCİ (2026-12-09): cron-job.org → GitHub API workflow_dispatch,
+  # her gün 09:00 Europe/Istanbul (bkz. docs/DIS_TETIKLEME_KURULUM.md → 2c).
+  # Neden: schedule ücretsiz planda saatlerce gecikiyor (ölçüm: medyan ~8 saat,
+  # en kötü 22 saat, bazı günler hiç) → referans-üstü maili akşam 17'de geliyordu.
+  # Mail artık bu iş BİTİNCE piyasa-mail.yml'de workflow_run ile zincirlenir.
+  #
+  # Aşağıdaki schedule YALNIZ VERİ YEDEĞİ: dış tetikleyici düşerse panel verisi
+  # yine güncellensin. Schedule koşusu MAİL ÜRETMEZ (piyasa-mail.yml yalnız
+  # workflow_dispatch kaynaklı koşuya zincirlenir) → aynı gün çift mail olmaz.
   schedule:
     - cron: '15 2 * * *'
   workflow_dispatch:

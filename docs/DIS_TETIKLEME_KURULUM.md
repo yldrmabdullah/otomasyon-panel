@@ -116,6 +116,29 @@ gün-ortası koruması devreye girip **çekimi atlar**.
 cron-job.org hesabı kapanır) sistem tamamen durmasın. İkisi aynı gün koşarsa
 sorun olmaz: gün-ortası koruması ve `ON CONFLICT` üst üste yazmayı engelliyor.
 
+## 2c) ⭐ ÜÇÜNCÜ İŞ — fiyat takibi + referans-üstü maili (günde 1 kez, 09:00)
+
+> 2026-12-09: Fiyat maili akşam 17'de geliyordu. `fiyat-takip.yml` schedule'ı GH
+> gecikmesiyle saatlerce kayıyordu (medyan ~8 saat), mail cron'u da çoğu zaman çekimden
+> ÖNCE koşup dünün verisini yolluyordu. Artık:
+> **cron-job.org 09:00 → fiyat-takip.yml → bitince piyasa-mail.yml (workflow_run) → mail**.
+
+| Alan | Değer |
+|---|---|
+| Title | `Parkoil fiyat takibi` |
+| URL | `https://api.github.com/repos/yldrmabdullah/otomasyon-panel/actions/workflows/fiyat-takip.yml/dispatches` |
+| Schedule | **Every day at 09:00** (saat dilimi: Europe/Istanbul) |
+| Request method | **POST** |
+
+Headers ve body birinci işle aynı (aynı token, yeni token gerekmez), body `{"ref":"master"}`.
+
+- Mail yalnız **workflow_dispatch** ile başlamış ve **başarılı** biten fiyat koşusundan
+  sonra gider. YAML'daki yedek schedule koşusu yalnız veriyi tazeler, mail atmaz
+  → aynı gün çift mail olmaz.
+- Elle tetiklenen fiyat koşusu (Actions → Run workflow) da mail üretir; geçmiş gün
+  doldurmak için `bas/bit` ile koşturacaksan bunu bil.
+- Playwright kurulumu yüzünden koşu 3–20 dk sürebilir → mail ~09:05–09:30 arası.
+
 ### Kurulduktan sonra doğrulama
 
 ```bash

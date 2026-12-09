@@ -25,10 +25,14 @@ on:
     - cron: '0 17 * * *'
     # Pazartesi 11:30 TR (08:30 UTC) — rakip sözleşme bitişleri (haftalık fırsat).
     - cron: '30 4 * * 1'
-    # Sabah 06:30 TR (03:30 UTC) — Fiyat Takibi referans üstü bayiler.
-    # fiyat-takip.yml cron'u '15 2 * * *' (02:15 UTC); GH Actions gecikmesi + Playwright
-    # süresi için ~75 dk pay bırakıldı (bkz. piyasa-cek.yml/piyasa-mail.yml sıralama notu).
-    - cron: '30 3 * * *'
+    # ⚠️ Fiyat referans-üstü maili ARTIK cron'la DEĞİL (2026-12-09): eski '30 3 * * *'
+    # GH gecikmesiyle akşam 17'ye kayıyor ve çoğu zaman fiyat çekiminden ÖNCE koşup
+    # dünün verisini yolluyordu. Aşağıdaki workflow_run ile çekim bitince gider.
+  # Fiyat Takibi bitince referans-üstü maili (sabah ~09:05-09:30 TR).
+  # ⚠️ `workflows` iş akışının `name:` alanıyla BİREBİR eşleşmeli (dosya adı değil).
+  workflow_run:
+    workflows: ['Bayi Fiyat Takibi (günlük)']
+    types: [completed]
   workflow_dispatch:
     inputs:
       mod:
@@ -54,7 +58,16 @@ jobs:
     # Alarm job'undan farklı: orada job koşar ama susar (izleme sürmeli).
     # Piyasa maili yalnız mail üretir, başka işi yok → tamamen atlanır.
     # Elle tetikleme bundan ETKİLENMEZ (kapalıyken de test edilebilsin).
-    if: github.event_name == 'workflow_dispatch' || vars.BILDIRIM_KAPALI != '1'
+    # workflow_run: yalnız BAŞARILI ve cron-job.org/elle (workflow_dispatch) başlatılmış
+    # fiyat koşusundan sonra. Yedek schedule koşusu mail atmaz (çift mail olmasın);
+    # başarısız çekimden sonra da atmaz (dünkü veri "bugün" diye gitmesin).
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'workflow_run'
+          && github.event.workflow_run.conclusion == 'success'
+          && github.event.workflow_run.event == 'workflow_dispatch'
+          && vars.BILDIRIM_KAPALI != '1')
+      || (github.event_name == 'schedule' && vars.BILDIRIM_KAPALI != '1')
     steps:
       - uses: actions/checkout@v4
 
@@ -75,12 +88,13 @@ jobs:
           SEC="${{ github.event.inputs.mod }}"
           if [ -n "$SEC" ]; then
             echo "bayrak=--$SEC" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "workflow_run" ]; then
+            echo "bayrak=--fiyat-referans-ustu" >> "$GITHUB_OUTPUT"
           else
             case "${{ github.event.schedule }}" in
               "0 4 * * *")  echo "bayrak=--sozlesme-bizim" >> "$GITHUB_OUTPUT" ;;
               "0 17 * * *") echo "bayrak=--transfer"       >> "$GITHUB_OUTPUT" ;;
               "30 4 * * 1") echo "bayrak=--sozlesme-rakip" >> "$GITHUB_OUTPUT" ;;
-              "30 3 * * *") echo "bayrak=--fiyat-referans-ustu" >> "$GITHUB_OUTPUT" ;;
               # Elle tetiklendi ve seçim yok → günlük olanları birden gönder.
               *) echo "bayrak=--sozlesme-bizim --transfer --fiyat-referans-ustu" >> "$GITHUB_OUTPUT" ;;
             esac
